@@ -16,15 +16,21 @@ jobs:
           gradle-version: 8.7
       - name: Build
         run: |
+          exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           echo "Files in repo:"; find . -maxdepth 2 -not -path './.git*' | head -30
           Z=$(find . -iname '*.zip' -not -path './.git/*' | head -1)
           if [ -z "$Z" ]; then echo "ERROR: no .zip file found in the repository. Upload jarvis-project.zip first."; exit 1; fi
           echo "Using zip: $Z"
           mkdir -p work && unzip -q "$Z" -d work
-          D=$(dirname "$(find work -name settings.gradle.kts | head -1)")
-          cd "$D"
+          F=$(find work -name settings.gradle.kts | head -1)
+          if [ -z "$F" ]; then echo "ERROR: settings.gradle.kts not found inside the zip."; exit 1; fi
+          cd "$(dirname "$F")"
           gradle assembleDebug --no-daemon --stacktrace
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/Jarvis.apk"
+      - name: Show errors
+        if: failure()
+        run: |
+          { echo '## Jarvis build errors'; echo '```'; grep -nE "^e: |error:|What went wrong|FAILED|Could not|ERROR|not found|licen" -A3 build.log | head -70; echo '```'; echo '### Last lines'; echo '```'; tail -25 build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
