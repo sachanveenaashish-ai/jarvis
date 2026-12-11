@@ -1,5 +1,8 @@
 name: Build Jarvis APK
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches-ignore: [windows]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -18,8 +21,9 @@ jobs:
         run: |
           exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           echo "Files in repo:"; find . -maxdepth 2 -not -path './.git*' | head -30
-          Z=$(find . -iname '*.zip' -not -path './.git/*' | head -1)
-          if [ -z "$Z" ]; then echo "ERROR: no .zip file found in the repository. Upload jarvis-project.zip first."; exit 1; fi
+          Z=$(find . -iname 'jarvis-project*.zip' -not -path './.git/*' | head -1)
+          if [ -z "$Z" ]; then Z=$(find . -iname '*.zip' -not -path './.git/*' -not -iname '*windows*' | head -1); fi
+          if [ -z "$Z" ]; then echo "ERROR: no jarvis-project zip found in the repository. Upload jarvis-project.zip first."; exit 1; fi
           echo "Using zip: $Z"
           mkdir -p work && unzip -q "$Z" -d work
           F=$(find work -name settings.gradle.kts | head -1)
