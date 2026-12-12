@@ -1,0 +1,34 @@
+name: Build Jarvis for Windows
+on:
+  push:
+    branches: [windows]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build
+        shell: pwsh
+        run: |
+          $z = Get-ChildItem -Recurse -Filter 'jarvis-windows*.zip' | Where-Object { $_.FullName -notmatch '\\.git\\' } | Select-Object -First 1
+          if (-not $z) { Write-Host 'ERROR: upload jarvis-windows.zip to this branch first.'; exit 1 }
+          Write-Host "Using $($z.FullName)"
+          Expand-Archive -Path $z.FullName -DestinationPath work -Force
+          $p = Get-ChildItem -Recurse work -Filter package.json | Where-Object { $_.FullName -notmatch 'node_modules' } | Select-Object -First 1
+          Set-Location $p.DirectoryName
+          npm install --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run dist
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item dist\Jarvis-Desktop.exe "$env:GITHUB_WORKSPACE\Jarvis-Desktop.exe"
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create win-v${{ github.run_number }} Jarvis-Desktop.exe --repo ${{ github.repository }} --title "Jarvis for Windows" --notes "Download Jarvis-Desktop.exe and double-click it."
